@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>Cyber Security Toolkit</title>
+<style>
+body{
+  background:#0a0f14;
+  color:white;
+  font-family:Arial;
+  padding:20px;
+  direction:rtl;
+}
+.box{
+  max-width:800px;
+  margin:auto;
+  background:#0f141a;
+  padding:20px;
+  border-radius:10px;
+  margin-top:25px;
+  box-shadow:0 0 10px #000;
+}
+h2{
+  color:#4ab3ff;
+  text-align:center;
+}
+input,button,textarea{
+  width:100%;
+  margin:8px 0;
+  padding:10px;
+  border-radius:6px;
+  border:0;
+  font-size:15px;
+}
+textarea{
+  height:120px;
+  background:#111820;
+  color:#cde;
+  resize:vertical;
+}
+button{
+  background:#0d6efd;
+  cursor:pointer;
+}
+button:hover{
+  background:#0b5ed7;
+}
+.small{
+  font-size:13px;
+  opacity:0.7;
+}
+</style>
+</head>
+<body>
+
+<!-- URL ANALYZER -->
+<div class="box">
+<h2>🔍 أداة تحليل الرابط (URL Analyzer)</h2>
+<input id="urlInput" placeholder="ضع الرابط هنا...">
+<button onclick="analyzeURL()">فحص الرابط</button>
+<textarea id="urlResult" placeholder="النتيجة..."></textarea>
+</div>
+
+<!-- IP LOOKUP -->
+<div class="box">
+<h2>🌐 استخراج IP الموقع</h2>
+<input id="ipDomain" placeholder="example.com">
+<button onclick="lookupIP()">جلب الـ IP</button>
+<textarea id="ipOutput" placeholder="النتيجة..."></textarea>
+</div>
+
+<!-- SUBDOMAIN FINDER -->
+<div class="box">
+<h2>📡 استخراج السوب دومينات (تعليمي)</h2>
+<p class="small">* يعتمد على شهادات SSL العامة — آمن تمامًا *</p>
+<input id="subDomainInput" placeholder="example.com">
+<button onclick="getSubdomains()">بحث</button>
+<textarea id="subOutput" placeholder="السوب دومينات..."></textarea>
+</div>
+
+<!-- PASSWORD CHECKER -->
+<div class="box">
+<h2>🔐 فحص قوة كلمة المرور</h2>
+<input id="passInput" type="password" placeholder="اكتب كلمة المرور">
+<button onclick="checkPassword()">فحص</button>
+<textarea id="passResult" placeholder="النتيجة..."></textarea>
+</div>
+
+<script>
+// URL Analyzer
+function analyzeURL(){
+  const url = document.getElementById("urlInput").value.trim();
+  if(!url) return alert("اكتب رابط");
+
+  let result = "";
+  try{
+    const u = new URL(url.startsWith("http") ? url : "https://"+url);
+
+    result += "🔹 الدومين: " + u.hostname + "\n";
+    result += "🔹 البروتوكول: " + u.protocol + "\n";
+    result += "🔹 المسار: " + (u.pathname || "/") + "\n\n";
+
+    if(u.protocol !== "https:")
+      result += "⚠ الموقع لا يستخدم HTTPS\n";
+
+    if(u.hostname.length > 25)
+      result += "⚠ الدومين طويل بشكل غير معتاد\n";
+
+    const susWords = ["verify","secure","free","gift","login-secure","update"];
+    susWords.forEach(w=>{
+      if(u.hostname.includes(w))
+        result += "⚠ يحتوي على كلمة مشبوهة: " + w + "\n";
+    });
+
+  }catch{
+    result = "❌ رابط غير صالح";
+  }
+
+  document.getElementById("urlResult").value = result;
+}
+
+// IP Lookup (Google DNS)
+async function lookupIP(){
+  const domain = document.getElementById("ipDomain").value.trim();
+  if(!domain) return alert("اكتب دومين");
+
+  try{
+    const res = await fetch(`https://dns.google/resolve?name=${domain}`);
+    const data = await res.json();
+
+    if(!data.Answer){
+      document.getElementById("ipOutput").value = "❌ لم يتم العثور على IP";
+      return;
+    }
+
+    const ips = data.Answer.filter(a=>a.type===1).map(a=>a.data);
+    document.getElementById("ipOutput").value = ips.join("\n");
+
+  }catch(e){
+    document.getElementById("ipOutput").value = "خطأ أثناء جلب البيانات";
+  }
+}
+
+// Subdomain Finder (SSL Public Data)
+async function getSubdomains(){
+  const dom = document.getElementById("subDomainInput").value.trim();
+  if(!dom) return alert("اكتب دومين");
+
+  document.getElementById("subOutput").value = "جاري جلب السجلات...";
+
+  try{
+    const res = await fetch(`https://crt.sh/?q=${dom}&output=json`);
+    const data = await res.json();
+
+    const subs = [...new Set(
+      data.map(e=>e.name_value)
+          .filter(x=>x.includes(dom))
+    )];
+
+    document.getElementById("subOutput").value = subs.join("\n");
+
+  }catch{
+    document.getElementById("subOutput").value = "❌ لم يتم العثور على بيانات أو تم حظر الطلب";
+  }
+}
+
+// Password Strength Checker
+function checkPassword(){
+  const p = document.getElementById("passInput").value;
+  let score = 0, result = "";
+
+  if(p.length >= 8) score++;
+  if(/[A-Z]/.test(p)) score++;
+  if(/[a-z]/.test(p)) score++;
+  if(/[0-9]/.test(p)) score++;
+  if(/[^A-Za-z0-9]/.test(p)) score++;
+
+  const levels = ["ضعيفة جدًا","ضعيفة","متوسطة","قوية","قوية جدًا"];
+  result = "القوة: " + levels[score-1] + "\n\n";
+
+  if(score < 4){
+    result += "نصائح:\n";
+    if(p.length < 8) result += "- زد طول كلمة المرور\n";
+    if(!/[A-Z]/.test(p)) result += "- أضف حرف كبير A-Z\n";
+    if(!/[0-9]/.test(p)) result += "- أضف أرقام\n";
+  }
+
+  document.getElementById("passResult").value = result;
+}
+</script>
+
+</body>
+</html>
